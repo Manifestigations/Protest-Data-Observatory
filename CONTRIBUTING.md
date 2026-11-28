@@ -17,8 +17,8 @@ this repository only re-exports the Dataset files (see §2).
 **Where to work.** `framagit.org` is canonical: issues, merge requests, CI and
 the published site. The GitHub project of the same name is an automatic push
 mirror, used only because GitHub hosts the `@manifestigations/dataset` package
-registry. A pull request opened on GitHub is overwritten by the next mirror
-push, so open a merge request here.
+registry and runs a consume smoke test against it. A pull request opened on
+GitHub is overwritten by the next mirror push, so open a merge request here.
 
 ---
 
@@ -133,7 +133,7 @@ So a data sync is two lines, both in the same commit:
 
 ```bash
 git submodule update --remote vendor/dataset
-npm install @manifestigations/dataset@latest   # then commit package.json + lockfile
+pnpm add @manifestigations/dataset@latest   # then commit package.json + pnpm-lock.yaml
 ```
 
 The `.gitmodules` URL is relative (`../Dataset.git`), so it resolves against
@@ -156,11 +156,12 @@ cd Protest-Data-Observatory
 
 # one dependency lives on GitHub Packages, which needs a token even when public.
 # Classic PAT, scope read:packages. Put it in ~/.npmrc, never in the repo.
+# `npm config set` is the command that writes that file; pnpm reads it too.
 npm config set //npm.pkg.github.com/:_authToken <classic PAT>
 
-npm install # Node ≥ 22.18
-npm run dev # watch build + dev server on http://127.0.0.1:3000
-npm run typecheck
+pnpm install # Node ≥ 22.18, pnpm 12.23.0
+pnpm run dev # watch build + dev server on http://127.0.0.1:3000
+pnpm run typecheck
 ```
 
 If you cloned without `--recurse-submodules`, run
@@ -169,15 +170,31 @@ migration, `git submodule sync --recursive` first, then the update. Without
 `vendor/dataset`, nothing under `src/data/` resolves and the build fails on the
 first import.
 
-`npm run dev` runs `scripts/build.ts --watch` and spawns `server.ts`. There is
+`pnpm run dev` runs `scripts/build.ts --watch` and spawns `server.ts`. There is
 no `dev:server` script; run `node server.ts` if you want the server alone.
+
+**Why pnpm, and which version.** The lockfile is `pnpm-lock.yaml`. pnpm is
+pinned to 12.23.0 in `package.json` (`packageManager`) and in `.mise.toml`:
+`mise install` gets the right one, or `npm install -g pnpm@12.23.0`. Do not use
+Corepack. pnpm refuses to install when the lockfile was written by a newer major
+than the running pnpm, so a mismatched local version fails loudly rather than
+silently rewriting the lockfile.
+
+pnpm runs **no** dependency build script that `pnpm-workspace.yaml` does not
+list under `allowBuilds`, and `strictDepBuilds` is on: `esbuild` is the only
+entry today. If an install appends a package there with a placeholder value,
+read what its postinstall actually does before setting it to `true` — that is a
+supply-chain decision, not a config chore.
 
 **Why the token is needed.** `@manifestigations/dataset` is published to GitHub
 Packages, and GitHub requires an access token to install from it even though the
 package is public. Fine-grained tokens are not accepted by the npm registry;
 it must be a classic token with `read:packages`. The repository's `.npmrc`
 deliberately contains only the scope mapping, so that its absence breaks the one
-private-scope dependency rather than every install.
+private-scope dependency rather than every install. pnpm reads registry and auth
+settings from `.npmrc` only, and it does not expand `${…}` in a project-level
+`.npmrc` — that is why the token belongs in `~/.npmrc` and never in a tracked
+file.
 
 ### 3.2 Good places to start
 
@@ -203,8 +220,9 @@ private-scope dependency rather than every install.
 - A chart module imports figures through `src/data/…` (the shims), never a
   literal number.
 - No new dependencies without an issue first. There is no test framework;
-  `npm run typecheck`, `npm run lint`, `npm run format:check`, the build and
-  is the check.
+  `pnpm run typecheck`, `pnpm run lint`, `pnpm run format:check` and the build
+  are the check. A dependency that needs a postinstall also needs a reviewed
+  entry in `allowBuilds` (see §3.1).
 - Keep the bundle working without JavaScript for content that is in the HTML
   shells, and keep canvas descriptions in sync when a chart changes.
 - Markup goes through `html` from `src/core/html.ts`. One root element per
@@ -252,8 +270,8 @@ render as a bare `upperExtremity` on a French page.
 ### 3.4 Build and commit
 
 ```bash
-npm run build
-npm run typecheck
+pnpm run build
+pnpm run typecheck
 git add src docs/bundle.js docs/styles.css
 git commit -m "charts: keep hollow points after the pagination move"
 ```
@@ -261,12 +279,12 @@ git commit -m "charts: keep hollow points after the pagination move"
 `docs/bundle.js` and `docs/styles.css` are **committed artifacts** — Framagit
 Pages serves them as-is and there is no CI build. A MR that changes `src/`
 without rebuilding leaves the live site stale. The `bundle-in-sync` job rebuilds
-in CI and warns, on merge requests only, and `allow_failure` is on: the warning
-is a reminder, not a gate. Do not read its green tick as a substitute for
-rebuilding before you push.
+in CI (`pnpm run build`) and warns, on merge requests only, and `allow_failure`
+is on: the warning is a reminder, not a gate. Do not read its green tick as a
+substitute for rebuilding before you push.
 
 **Do not commit `docs/*.map`.** Sourcemaps are emitted only by a `--watch`
-build (`sourcemap: dev`), so a one-shot `npm run build` cannot produce them —
+build (`sourcemap: dev`), so a one-shot `pnpm run build` cannot produce them —
 a committed map would silently describe a different bundle from the one being
 served.
 
@@ -304,12 +322,14 @@ Comments:
 - [ ] A new coding span has its `NativeLabel` id and its `CODE_SPANS` entry in
       `Dataset`, and the submodule pin is bumped.
 - [ ] If the pin moved, the `@manifestigations/dataset` version in
-      `package.json` matches it, and `package-lock.json` is committed.
+      `package.json` matches it, and `pnpm-lock.yaml` is committed with it.
+- [ ] `package.json` and `pnpm-lock.yaml` are always committed together; no
+      `package-lock.json` in the diff.
 - [ ] No ICD-10 code is presented as a diagnosis, and no ISS/NISS/TRISS is
       computed from a span.
-- [ ] `npm run typecheck`, `npm run lint`, `npm run format:check` and
-      `npm run check:comments` pass.
-- [ ] `npm run build` was run; `docs/bundle.js` and `docs/styles.css` committed.
+- [ ] `pnpm run typecheck`, `pnpm run lint`, `pnpm run format:check` and
+      `pnpm run check:comments` pass.
+- [ ] `pnpm run build` was run; `docs/bundle.js` and `docs/styles.css` committed.
 - [ ] No `.map` file staged.
 - [ ] `content/data-problems.md` updated if you settled a known data problem
       (the prose lives here; the resulting cell change lands in Dataset).
@@ -336,5 +356,5 @@ casualties: render the ICD-10 / AIS codebook in both locales
 
 State data changes explicitly in the **Dataset** repository (`data:`, which
 figure, which date, which publisher). If an LLM drafted the change, say so in a
-`Co-authored-by:` trailer — this project is explicit about what was
+`Co-authored-by:` trailer — this project is explicit about what is
 machine-written.

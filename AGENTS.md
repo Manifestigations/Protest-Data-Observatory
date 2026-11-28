@@ -9,13 +9,17 @@ Operational map for coding agents. Read this file, then
   tagged templates bound to real DOM nodes (`src/core/html.ts`) — no virtual
   DOM, nothing re-renders. One esbuild bundle serves all pages.
 - Node ≥ 22.18 (native type stripping). No test runner.
+- **pnpm**, not npm. Version 12.23.0 is pinned in `package.json`
+  (`packageManager`) and `.mise.toml`; the lockfile is `pnpm-lock.yaml`. pnpm
+  runs no dependency build script that `allowBuilds` in `pnpm-workspace.yaml`
+  does not list, and `strictDepBuilds` is on — `esbuild` is the only entry.
 - `docs/` is **committed build output**. CI does not build it: a `deploy-pages`
   job publishes the committed directory with `pages: publish: docs`, and a
   `bundle-in-sync` job (advisory, MRs only) rebuilds it and warns when the
   committed copy is stale. Publishing is Framagit Pages, not GitHub Pages.
 - `@manifestigations/dataset` comes from **GitHub Packages**, not Framagit.
-  `npm ci` needs `NPM_TOKEN` (a classic GitHub PAT with `read:packages`); the
-  committed `.npmrc` holds the scope mapping only, never a token.
+  `pnpm install` needs `NPM_TOKEN` (a classic GitHub PAT with `read:packages`);
+  the committed `.npmrc` holds the scope mapping only, never a token.
 - Not verified data: never present a figure as fact in copy or docs.
 - Bilingual throughout. `Bi = { en: string; fr: string }`.
 
@@ -29,9 +33,14 @@ Operational map for coding agents. Read this file, then
 | `github.com/manifestigations/Dataset`                    | push mirror **and** the package registry host; `v*` tags publish from there |
 
 **Never commit or push to GitHub.** A commit made there is overwritten by the
-next mirror push. The one thing that runs on GitHub is
-`release-package.yml` in the Dataset mirror, triggered by a tag the mirror
-carries.
+next mirror push, including a commit that edits or deletes a workflow file.
+
+Two workflows run on GitHub, both from the mirror and both edited on Framagit:
+`release-package.yml` in the Dataset mirror, triggered by a `v*` tag the mirror
+carries, and `dataset-package-consume-smoke-test.yml` here, which installs the
+published `@manifestigations/dataset` on every push to `main`. The second is a
+consumer test, not a quality gate: typecheck, lint, formatting and the bundle
+check run on Framagit, where a failure can block an MR.
 
 ## Where the data comes from — read this before touching anything
 
@@ -74,41 +83,45 @@ find anywhere is a pin/package mismatch before it is a copy problem. Check
 ## Commands
 
 ```bash
-npm install
+pnpm install
 
-npm run build # one-shot production build → docs/bundle.js + docs/styles.css
-npm run dev # watch build + spawns server.ts on 127.0.0.1:3000
-npm run typecheck # tsc --noEmit — always run
-npm run lint # eslint .
-npm run format:check # prettier --check .
-npm run check:comments  # comment/header conventions
-npm run check-baseline
-npm run check-size
-npm run check-a11y
+pnpm run build # one-shot production build → docs/bundle.js + docs/styles.css
+pnpm run dev # watch build + spawns server.ts on 127.0.0.1:3000
+pnpm run typecheck # tsc --noEmit — always run
+pnpm run lint # eslint .
+pnpm run format:check # prettier --check .
+pnpm run check:comments  # comment/header conventions
+pnpm run check-baseline
+pnpm run check-size
+pnpm run check-a11y
 ```
 
-`npm install` fails with `E401` unless a GitHub token is configured:
+`pnpm install` fails with `E401` unless a GitHub token is configured:
 
 ```bash
 npm config set //npm.pkg.github.com/:_authToken "$NPM_TOKEN"   # classic PAT, read:packages
 ```
 
-There is **no `npm run dev:server`**. `npm run dev` starts the watcher _and_
+That command is npm's on purpose: it writes `~/.npmrc`, which is the file both
+npm and pnpm read credentials from. Nothing is ever written to the tracked
+`.npmrc`, which holds the scope mapping and nothing else.
+
+There is **no `dev:server` script**. `pnpm run dev` starts the watcher _and_
 the server as a child process (`scripts/build.ts`); to serve `docs/` on its own,
 run `node server.ts`.
 
-CI runs `typecheck`, `lint` (with `format:check` and `check:comments`),
-the advisory `bundle-in-sync` rebuild and, on `main`, the `pages` deploy.
-`check-baseline`, `check-size` and `check-a11y` are local tools:
-`check:a11y` drives Playwright and needs a browser installed, so it is not a CI
-gate.
+CI runs `pnpm run typecheck`, `pnpm run lint` (with `format:check` and
+`check:comments`), the advisory `bundle-in-sync` rebuild and, on `main`, the
+`deploy-pages` job. `check-baseline`, `check-size` and `check-a11y` are local
+tools: `check:a11y` drives Playwright and needs a browser installed, so it is
+not a CI gate.
 
 ## Invariants — do not violate
 
 1. **After any change under `src/`, rebuild and stage `docs/bundle.js` and
    `docs/styles.css`.** Never edit those by hand. Sourcemaps are emitted only
    under `--watch` (`sourcemap: dev`, `dev = watch`), so a normal
-   `npm run build` produces **no** `.map` files: do not stage
+   `pnpm run build` produces **no** `.map` files: do not stage
    `docs/bundle.js.map` or `docs/styles.css.map` from a production build —
    they would be stale and would no longer describe the bundle.
 2. **`Band = number | [number, number]`.** A published range stays a range.
@@ -125,7 +138,10 @@ gate.
 
 7. **No new dependencies.** `chart.js` and `htm` (~600 B gzip) are the only
    runtime dependencies. `@manifestigations/dataset` is the data package, not a
-   runtime one. Anything else: ask via issue first.
+   runtime one. Anything else: ask via issue first. A dependency whose install
+   needs a build script also needs a reviewed `allowBuilds` entry in
+   `pnpm-workspace.yaml` — an install that appends one with a placeholder value
+   is asking you to decide, not to accept the default.
 
 8. **`NoteRef` is a reference, not copy.** Metric-cell wording lives in
    `src/data/notes.ts`; chart-series and act/sitting notes live in
@@ -160,6 +176,10 @@ gate.
     span whose `grain` is `"severity"` — 52 of the register's 79 are exactly
     that, and they have no injury type to price.
 
+15. **`package.json` and `pnpm-lock.yaml` move together.** Never commit one
+    without the other, and never run `npm install` here: it writes a
+    `package-lock.json` that nothing reads and that the smoke test does not use.
+
 ## Where things are
 
 | Need                                                                      | File                                                                                                                                                                                          |
@@ -190,17 +210,20 @@ gate.
 | HTML shells (static fallback, meta)                                       | `docs/*.html`, `docs/2026/*.html`, `docs/historic/*.html`                                                                                                                                     |
 | Method prose                                                              | `content/{my-analysis,data-problems,how-i-made-this}.md`                                                                                                                                      |
 | CI, MR template                                                           | `.gitlab-ci.yml`, `.gitlab/merge_request_templates/default.md`, `.gitlab/CODEOWNERS`                                                                                                          |
+| GitHub workflows (mirror-only; edit on Framagit)                          | `.github/workflows/dataset-package-consume-smoke-test.yml`                                                                                                                                    |
 | Registry scope, no token                                                  | `.npmrc`                                                                                                                                                                                      |
+| pnpm version pin, build allowlist                                         | `package.json` (`packageManager`), `pnpm-workspace.yaml`                                                                                                                                      |
 
 ## Task recipes
 
 **Change a 2026 figure** — do it in `Dataset`: `src/data/facts.ts` there
 (`Obs` = `{ low, high, q? }`, point figure ⇒ `low === high`), plus a `Source`,
-plus `npm run typecheck` and `npm run check` in that repo. Here the
-follow-up is the pin bump (`git submodule update --remote vendor/dataset`) plus
-the dependency bump (`npm install @manifestigations/dataset@latest`) plus a
-rebuild. If a cell needs a new explanation, the wording is
-`src/data/notes.ts` in **this** repo, attached via `noteRef`.
+plus `npm run typecheck` and `npm run check` in that repo (Dataset stays on
+npm). Here the follow-up is the pin bump
+(`git submodule update --remote vendor/dataset`) plus the dependency bump
+(`pnpm add @manifestigations/dataset@latest`) plus a rebuild. If a cell needs a
+new explanation, the wording is `src/data/notes.ts` in **this** repo, attached
+via `noteRef`.
 
 **Change a historical series** — same: `Dataset`, `src/data/episodes/<movement>.ts`,
 one `Row` per week (`w` sequential, `from`/`to` ISO). Never edit the shim.
@@ -230,7 +253,7 @@ nine AIS regions and the two "no code" / "no AIS" strings live in
 `CasualtyCopy` in `src/copy/types.ts`, so a new `AisRegion` or a new `Grain`
 member is a type error there until both locales name it. `codingTable()` in
 `src/sections/casualties/tables.ts` builds the table with `html`; a cell that
-carries a code is a `string`, never markup. Then `npm run build` and stage
+carries a code is a `string`, never markup. Then `pnpm run build` and stage
 `docs/bundle.js` and `docs/styles.css`.
 
 **Add a cost note** — the id is `CostNoteRef` in Dataset's `src/data/costs.ts`;
@@ -242,7 +265,7 @@ kind: a cost row has no date-metric cell to hang off.
 **Add a page** — add a `PageId` + `PageSpec` in `src/site/routes.ts`; create the
 HTML shell in `docs/` with the right `data-page` and relative links
 (`relHref()`); add a mount branch in `src/entry/main.ts`; add a section module;
-`npm run build`. `docs/styles.css` and `docs/bundle.js` are shared — no per-page
+`pnpm run build`. `docs/styles.css` and `docs/bundle.js` are shared — no per-page
 assets.
 
 **Change wording** — edit `src/copy/{en,fr}/…` (both) or the section's
@@ -264,7 +287,7 @@ header paragraph in `notes.ts` that enumerates the kinds.
 
 - `docs/bundle.js` is minified in production builds; do not read it to
   understand behaviour — read `src/`.
-- `npm run build` emits no sourcemaps; the committed `docs/*.map` files cannot
+- `pnpm run build` emits no sourcemaps; the committed `docs/*.map` files cannot
   be regenerated without a `--watch` build. Treat maps as local-only.
 - `src/entry/main.ts` mounts are individually guarded — a section that never
   renders usually means the page's `data-page` value or the `PAGES` entry is
@@ -297,22 +320,31 @@ header paragraph in `notes.ts` that enumerates the kinds.
   deprecated. A job is a Pages job because of the `pages` keyword; the current
   one is `deploy-pages` with `pages: publish: docs`.
 - **Do not commit to the GitHub mirror.** It is a push mirror; anything written
-  there is overwritten. The only thing that runs on GitHub is the Dataset's
-  release workflow, triggered by a tag.
+  there is overwritten, including a workflow edit. The two workflows that run
+  there — Dataset's `release-package.yml` and this repo's
+  `dataset-package-consume-smoke-test.yml` — exist in the mirror, so change them
+  on Framagit.
+- **`pnpm-lock.yaml` is in `.prettierignore`.** It is generated by pnpm, not
+  formatted by prettier; `format:check` will fail on it if that entry is
+  removed.
+- **`pnpm install` fails with `ERR_PNPM_IGNORED_BUILDS` after adding a
+  dependency.** That is `strictDepBuilds` refusing an unreviewed postinstall.
+  Approve it deliberately or drop the dependency — do not disable the setting.
 
 ## Definition of done
 
-`npm run typecheck` passes · `npm run lint` passes · `npm run format:check`
-passes · `npm run check:comments` passes · `npm run build` ran ·
+`pnpm run typecheck` passes · `pnpm run lint` passes · `pnpm run format:check`
+passes · `pnpm run check:comments` passes · `pnpm run build` ran ·
 `docs/bundle.js` and `docs/styles.css` staged · no `.map` staged · both locales
-updated · every new figure has a verbatim-labelled source **in `Dataset`** · the
-pin and the `@manifestigations/dataset` version moved together · no range
-collapsed, no gap interpolated, no flag relaxed · no shim edited by hand · any
-new `actNotes` key present in both locales · any new `ChargeId` labelled in both
-locales and no `CHARGE_LABELS` widened to `Partial` · no note restating a status
-or a count · any new `AisRegion` or `Grain` member labelled in both
-`casualties/copy.{en,fr}.ts` · no ICD-10 code rendered as a diagnosis and no
-ISS/NISS computed from a span · MR body states which figures changed and where
-in `Dataset` they changed · every cost note id exists in both
+updated · `package.json` and `pnpm-lock.yaml` committed together · no
+`package-lock.json` staged · every new figure has a verbatim-labelled source
+**in `Dataset`** · the pin and the `@manifestigations/dataset` version moved
+together · no range collapsed, no gap interpolated, no flag relaxed · no shim
+edited by hand · any new `actNotes` key present in both locales · any new
+`ChargeId` labelled in both locales and no `CHARGE_LABELS` widened to `Partial`
+· no note restating a status or a count · any new `AisRegion` or `Grain` member
+labelled in both `casualties/copy.{en,fr}.ts` · no ICD-10 code rendered as a
+diagnosis and no ISS/NISS computed from a span · MR body states which figures
+changed and where in `Dataset` they changed · every cost note id exists in both
 `src/copy/en/costs.ts` and `src/copy/fr/costs.ts` · no `committed` figure added
 to a `disbursed` one
