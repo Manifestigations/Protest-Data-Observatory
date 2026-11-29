@@ -29,6 +29,11 @@ const PAGES_BY_GROUP: Readonly<Record<GroupId, readonly PageId[]>> = {
   bloquons: HISTORIC,
   /* media: only where a hero image is actually rendered. */
   media: ["home", "2026", "historic"],
+  /* Not displayed yet: the observatory has no legal or comparative page, so
+     these groups are named and deliberately placed nowhere. Give them a page
+     before citing any of their sources in prose. */
+  legal: [],
+  comparative: [],
 };
 
 /* The media group is filtered item by item: each hero belongs to the page

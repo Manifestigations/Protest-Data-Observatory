@@ -217,6 +217,6 @@ export function flushPending(card: HTMLDetailsElement): void {
 }
 
 export function closedCardOf(el: Element): HTMLDetailsElement | null {
-  const card = el.closest("details.sec-card");
+  const card = el.closest<HTMLDetailsElement>("details.sec-card");
   return card && !card.open ? card : null;
 }

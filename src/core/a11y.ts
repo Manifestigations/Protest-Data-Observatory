@@ -2,7 +2,7 @@
    src/client/a11y.ts — NEW. Accessible names, data tables, key nav,
    live announcements. No Chart.js internals beyond the public API.
    ═══════════════════════════════════════════════════════════════════ */
-import type { Chart } from "chart.js";
+import type { Chart, ChartType, DefaultDataPoint } from "chart.js";
 import { nf } from "../copy";
 
 /* ---- live region (4.1.3) ---- */
@@ -95,8 +95,12 @@ export function dataTable(spec: TableSpec): HTMLDetailsElement {
 }
 
 /** Build a table straight from a mounted chart (sections A/B). */
-export function fromChart(
-  chart: Chart,
+export function fromChart<
+  T extends ChartType,
+  D extends DefaultDataPoint<T>,
+  L,
+>(
+  chart: Chart<T, D, L>,
   opts: {
     caption: string;
     indexHeader: string;
@@ -134,7 +138,10 @@ export function fromChart(
 }
 
 /** Spoken summary of one data index, reused by keyboard nav. */
-export function readout(chart: Chart, i: number): string {
+export function readout<T extends ChartType, D extends DefaultDataPoint<T>, L>(
+  chart: Chart<T, D, L>,
+  i: number,
+): string {
   const label = chart.data.labels?.[i] ?? "";
   const parts = (chart.data.datasets as unknown[])
     .filter((d) => !(d as { detachedOnly?: boolean }).detachedOnly)
@@ -147,8 +154,12 @@ export function readout(chart: Chart, i: number): string {
 
 /* ---- keyboard navigation (2.1.1) ---- */
 
-export function keyboardChart(
-  chart: Chart,
+export function keyboardChart<
+  T extends ChartType,
+  D extends DefaultDataPoint<T>,
+  L,
+>(
+  chart: Chart<T, D, L>,
   opts: {
     hint: string;
     roledescription: string;
@@ -196,7 +207,7 @@ export function keyboardChart(
       datasetIndex,
       index: at,
     }));
-    const pt = chart.getDatasetMeta(0).data[at] as
+    const pt = chart.getDatasetMeta(0).data[at] as unknown as
       { x?: number; y?: number } | undefined;
     chart.setActiveElements(els);
     chart.tooltip?.setActiveElements(els, { x: pt?.x ?? 0, y: pt?.y ?? 0 });

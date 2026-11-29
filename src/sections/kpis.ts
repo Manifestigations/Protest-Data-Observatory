@@ -305,7 +305,7 @@ const PRESETS: Readonly<Record<string, Preset>> = {
 };
 
 export function mountKpiPresets(root: ParentNode = document): void {
-  for (const host of root.querySelectorAll("[data-kpi-preset]")) {
+  for (const host of root.querySelectorAll<HTMLElement>("[data-kpi-preset]")) {
     const preset = PRESETS[host.dataset.kpiPreset ?? ""];
     if (!preset) {
       console.warn(`[kpi] unknown preset ${host.dataset.kpiPreset}`);

@@ -272,7 +272,7 @@ const panelPoints = (ds: unknown): (Pt | null)[] =>
  * partial-week wording). It is not a week number, so do not parse it as one.
  */
 export function decoratePanel(
-  chart: Chart,
+  chart: Chart<"line">,
   figure: HTMLElement,
   title: string,
 ): void {

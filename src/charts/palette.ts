@@ -18,6 +18,7 @@ export const TONE_OF: Readonly<Record<MetricKey, Tone>> = {
   blockades: "protest",
   policingCost: "policeCost",
   heliCost: "policeCost",
+  disruptiveActs: "protestSoft",
 };
 
 export interface SeriesStyle {

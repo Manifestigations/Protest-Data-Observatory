@@ -1,5 +1,6 @@
 import { suffixMap } from "../markers";
 import type { ChartCopy } from "../types";
+import { LEGAL_EN } from "./legal";
 
 export const CHART_EN: ChartCopy = {
   axisDate: "Date",
@@ -284,6 +285,7 @@ export const CHART_EN: ChartCopy = {
   },
   actNoteMissing:
     "No note has been written for this record yet — the record stands, its provenance is unstated.",
+  legal: LEGAL_EN,
   deployNotes: {
     "2026-09-28": "deployment estimated",
     "2026-09-29": "deployment estimated",

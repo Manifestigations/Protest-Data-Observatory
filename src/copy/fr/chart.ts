@@ -1,3 +1,4 @@
+import { LEGAL_EN } from "../en/legal";
 import { suffixMap } from "../markers";
 import type { ChartCopy } from "../types";
 
@@ -284,6 +285,7 @@ export const CHART_FR: ChartCopy = {
   },
   actNoteMissing:
     "Aucune note n'a encore été rédigée pour cette fiche — la fiche existe, sa provenance n'est pas renseignée.",
+  legal: LEGAL_EN,
   deployNotes: {
     "2026-09-28": "dispositif estimé",
     "2026-09-29": "dispositif estimé",
